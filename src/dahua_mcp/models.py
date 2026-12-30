@@ -1,5 +1,8 @@
+import ssl
+
 from pydantic import BaseModel
 from pydantic import Field
+from pydantic import field_validator
 
 
 class CameraConfig(BaseModel):
@@ -9,7 +12,23 @@ class CameraConfig(BaseModel):
     username: str = Field(..., description="Camera username")
     password: str = Field(..., description="Camera password")
     verify_ssl: bool = Field(False, description="Verify SSL certificates")
+    ciphers: str | None = Field(
+        None,
+        description="OpenSSL cipher list for HTTPS, for devices Python's defaults "
+        "cannot reach",
+    )
     type: str = Field("camera", description="Device type: 'camera' or 'nvr'")
+
+    @field_validator("ciphers")
+    @classmethod
+    def _ciphers_are_usable(cls, value: str | None) -> str | None:
+        """Reject a bad list at startup instead of on the first request."""
+        if value is not None:
+            try:
+                ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).set_ciphers(value)
+            except ssl.SSLError as err:
+                raise ValueError(f"not a usable OpenSSL cipher list: {err}") from err
+        return value
 
 
 class DahuaConfig(BaseModel):

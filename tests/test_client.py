@@ -1,4 +1,5 @@
 import json
+import ssl
 
 import pytest
 import yaml
@@ -229,6 +230,30 @@ class TestDahuaCameraAuthFallback:
         assert cam.client._ssl is False
         assert cam.base_url == "https://192.168.1.4:443"
         await cam.close()
+
+    def _door_station(self, **kwargs):
+        return CameraConfig(
+            name="door",
+            host="192.168.1.110",
+            port=443,
+            username="admin",
+            password="pass",
+            **kwargs,
+        )
+
+    @pytest.mark.parametrize("verify_ssl", [True, False])
+    def test_ciphers_build_a_context_that_respects_verify_ssl(self, verify_ssl):
+        """A VTO4202F-P-S3 only offers RSA key exchange."""
+        config = self._door_station(ciphers="AES256-GCM-SHA384", verify_ssl=verify_ssl)
+        context = DahuaCamera(config).client._ssl
+        assert "AES256-GCM-SHA384" in {c["name"] for c in context.get_ciphers()}
+        assert context.check_hostname is verify_ssl
+        assert (context.verify_mode is ssl.CERT_REQUIRED) is verify_ssl
+
+    def test_unusable_ciphers_are_rejected_without_leaking_the_password(self):
+        with pytest.raises(ValueError, match="not a usable OpenSSL cipher") as excinfo:
+            self._door_station(ciphers="NOT-A-CIPHER")
+        assert "pass" not in str(excinfo.value)
 
     @pytest.mark.asyncio
     async def test_get_parsed_strips_the_table_prefix(self):

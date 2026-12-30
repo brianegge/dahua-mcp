@@ -55,6 +55,24 @@ Each camera entry supports:
 | `username` | Yes | — | Camera username |
 | `password` | Yes | — | Camera password |
 | `verify_ssl` | No | `false` | Verify SSL certificates |
+| `ciphers` | No | — | OpenSSL cipher list for HTTPS, for devices that fail with a handshake error |
+
+Some devices, such as the VTO4202F-P-S3 door station, only offer RSA key
+exchange. Python usually leaves that out, so the connection fails with
+`SSLV3_ALERT_HANDSHAKE_FAILURE`. Allow it for that device only, because it is
+weaker (it has no forward secrecy):
+
+```yaml
+cameras:
+  - name: door-station
+    host: 192.168.1.110
+    port: 443
+    username: admin
+    password: secret
+    ciphers: AES256-GCM-SHA384:AES128-GCM-SHA256
+```
+
+`ciphers` does not turn HTTPS on; `port: 443` does.
 
 ### 2. Add the MCP server
 

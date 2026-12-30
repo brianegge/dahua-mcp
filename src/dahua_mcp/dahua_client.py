@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import ssl
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,24 @@ from dahua_mcp.models import TransportConfig
 from dahua_mcp.utils import parse_bool
 
 logger = logging.getLogger(__name__)
+
+
+def _ssl_context(config: CameraConfig) -> ssl.SSLContext | None:
+    """TLS settings for a camera that sets ``ciphers``, otherwise None.
+
+    aiodahua uses a context exactly as given, in place of ``verify_ssl``, so
+    that setting has to be applied here.
+    """
+    if config.ciphers is None:
+        return None
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    if config.verify_ssl:
+        context.load_default_certs()
+    else:
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+    context.set_ciphers(config.ciphers)
+    return context
 
 
 class DahuaCamera:
@@ -41,6 +60,7 @@ class DahuaCamera:
             port=config.port,
             timeout=timeout,
             verify_ssl=config.verify_ssl,
+            ssl_context=_ssl_context(config),
         )
 
     async def close(self):
