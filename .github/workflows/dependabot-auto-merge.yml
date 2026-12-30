@@ -4,6 +4,8 @@ on:
   pull_request:
 
 permissions:
+  actions: read
+  checks: read
   contents: write
   pull-requests: write
 
@@ -14,8 +16,22 @@ jobs:
     steps:
       - uses: dependabot/fetch-metadata@v3
         id: metadata
-      - if: steps.metadata.outputs.update-type != 'version-update:semver-major'
-        run: gh pr merge --auto --squash "$PR_URL"
+      - name: Merge once the tests pass
+        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
+        # No check is required on master, so "gh pr merge --auto" would merge
+        # straight away. Wait for the test run of this exact commit instead.
+        run: |
+          for _ in $(seq 30); do
+            run_id=$(gh run list --workflow python-app.yml --event pull_request \
+              --commit "$HEAD_SHA" --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$run_id" ] && break
+            sleep 5
+          done
+          [ -n "$run_id" ] || { echo "::error::no test run for $HEAD_SHA"; exit 1; }
+          gh run watch "$run_id" --exit-status
+          gh pr merge --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
