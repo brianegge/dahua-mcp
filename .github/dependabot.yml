@@ -9,6 +9,11 @@ updates:
       python-deps:
         patterns:
           - "*"
+        # Major updates get their own PRs. One in this group would stop the
+        # whole group from merging automatically.
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "github-actions"
     directory: "/"
