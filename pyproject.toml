@@ -25,7 +25,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "aiodahua>=0.5.0",
+    "aiodahua>=0.7.0",
     "fastmcp>=2.14.0,<5",
     "pydantic>=2.0.0",
     "python-dotenv>=1.0.0",
