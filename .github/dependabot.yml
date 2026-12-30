@@ -1,6 +1,7 @@
 version: 2
 updates:
-  - package-ecosystem: "pip"
+  # "uv" rather than "pip", which never updates uv.lock.
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
@@ -22,3 +23,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # A new Python has to be allowed by requires-python first. Otherwise uv
+      # downloads an older one that the final image does not contain.
+      - dependency-name: "python"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
